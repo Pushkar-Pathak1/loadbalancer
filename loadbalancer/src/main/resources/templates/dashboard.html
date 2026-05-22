@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Load Balancer Dashboard</title>
+    <style>
+        body { font-family: Arial; margin: 20px; }
+        .healthy { color: green; }
+        .unhealthy { color: red; }
+        .breaker-open { color: red; font-weight: bold; }
+        .breaker-half { color: orange; }
+        .breaker-closed { color: green; }
+
+        .box {
+            padding: 10px;
+            border: 1px solid #aaa;
+            margin-bottom: 8px;
+            width: 330px;
+        }
+    </style>
+</head>
+
+<body>
+
+<h1>Load Balancer Dashboard</h1>
+
+<p><b>Strategy:</b> <span id="strategy"></span></p>
+
+<h2>Backend Servers</h2>
+<div id="servers"></div>
+
+<h2>Rate Limiter</h2>
+<div id="rate"></div>
+
+<h2>Circuit Breaker State</h2>
+<div id="breaker"></div>
+
+<script>
+function loadStatus() {
+    fetch("/monitor/status")
+        .then(res => res.json())
+        .then(data => {
+
+            document.getElementById("strategy").innerText = data.strategy;
+
+            // backends
+            let serversHtml = "";
+            data.backends.forEach(b => {
+                serversHtml += `
+                    <div class="box">
+                        <b>${b.url}</b><br>
+                        Health: <span class="${b.healthy ? 'healthy':'unhealthy'}">${b.healthy}</span><br>
+                        Active Connections: ${b.activeConnections}<br>
+                        Weight: ${b.weight}
+                    </div>
+                `;
+            });
+            document.getElementById("servers").innerHTML = serversHtml;
+
+            // breaker
+            let breakerHtml = "";
+            data.circuit_breakers.forEach(b => {
+                let cls = b.state === "OPEN" ? "breaker-open" :
+                          b.state === "HALF_OPEN" ? "breaker-half" :
+                          "breaker-closed";
+
+                breakerHtml += `
+                    <div class="box">
+                        <b>${b.url}</b><br>
+                        Circuit: <span class="${cls}">${b.state}</span>
+                    </div>
+                `;
+            });
+            document.getElementById("breaker").innerHTML = breakerHtml;
+        });
+}
+
+setInterval(loadStatus, 2000);
+loadStatus();
+</script>
+
+</body>
+</html>
